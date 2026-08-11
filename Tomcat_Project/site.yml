@@ -1,0 +1,12 @@
+---
+- name: Install Tomcat
+  hosts: tomcat_servers
+  roles:
+    - tomcat_installation
+
+- name: Deploy Tomcat Application
+  hosts: tomcat_servers
+  become: yes
+
+  roles:
+    - tomcat-deployment

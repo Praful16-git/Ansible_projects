@@ -1,0 +1,15 @@
+---
+war_name: sample.war
+
+tomcat_install_dir: /opt/tomcat
+
+tomcat_service_name: tomcat
+
+tomcat_user: tomcat
+tomcat_group: tomcat
+
+backup_dir: /opt/tomcat-backups
+
+tomcat_port: 8080
+
+health_check_url: "http://localhost:8080/sample/"

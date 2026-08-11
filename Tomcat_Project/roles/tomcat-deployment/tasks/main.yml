@@ -1,0 +1,52 @@
+---
+- name: Create backup directory
+  ansible.builtin.file:
+    path: "{{ backup_dir }}"
+    state: directory
+    owner: "{{ tomcat_user }}"
+    group: "{{ tomcat_group }}"
+    mode: "0755"
+
+- name: Check if existing WAR exists
+  ansible.builtin.stat:
+    path: "{{ tomcat_install_dir }}/webapps/{{ war_name }}"
+  register: existing_war
+
+- name: Backup existing WAR
+  ansible.builtin.copy:
+    src: "{{ tomcat_install_dir }}/webapps/{{ war_name }}"
+    dest: "{{ backup_dir }}/{{ war_name }}.{{ ansible_date_time.iso8601_basic }}"
+    remote_src: yes
+    owner: "{{ tomcat_user }}"
+    group: "{{ tomcat_group }}"
+    mode: "0644"
+  when: existing_war.stat.exists
+
+- name: Stop Tomcat
+  ansible.builtin.systemd:
+    name: "{{ tomcat_service_name }}"
+    state: stopped
+
+- name: Deploy new WAR
+  ansible.builtin.copy:
+    src: "{{ war_name }}"
+    dest: "{{ tomcat_install_dir }}/webapps/{{ war_name }}"
+    owner: "{{ tomcat_user }}"
+    group: "{{ tomcat_group }}"
+    mode: "0644"
+
+- name: Start Tomcat
+  ansible.builtin.systemd:
+    name: "{{ tomcat_service_name }}"
+    state: started
+    enabled: yes
+
+- name: Wait for application to become healthy
+  ansible.builtin.uri:
+    url: "{{ health_check_url }}"
+    method: GET
+    status_code: 200
+  register: health_check
+  retries: 12
+  delay: 5
+  until: health_check.status == 200
