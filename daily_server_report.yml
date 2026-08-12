@@ -1,0 +1,68 @@
+---
+- name: Daily Server Health Report
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  tasks:
+
+    - name: Create report directory on control node
+      delegate_to: localhost
+      become: no
+      file:
+        path: "./reports"
+        state: directory
+        mode: "0755"
+
+    - name: Generate server health report
+      shell: |
+        echo "============================================" > /tmp/server_report.txt
+        echo "        DAILY SERVER HEALTH REPORT" >> /tmp/server_report.txt
+        echo "============================================" >> /tmp/server_report.txt
+
+        echo "Server Name       : {{ inventory_hostname }}" >> /tmp/server_report.txt
+        echo "IP Address        : {{ ansible_default_ipv4.address | default('N/A') }}" >> /tmp/server_report.txt
+        echo "Date              : $(date)" >> /tmp/server_report.txt
+
+        echo "" >> /tmp/server_report.txt
+        echo "--------------- HEALTH CHECK ----------------" >> /tmp/server_report.txt
+
+        if systemctl is-system-running 2>/dev/null | grep -qE "running|degraded"; then
+          echo "Server Status     : HEALTHY" >> /tmp/server_report.txt
+        else
+          echo "Server Status     : CHECK REQUIRED" >> /tmp/server_report.txt
+        fi
+
+        echo "Uptime            : $(uptime -p)" >> /tmp/server_report.txt
+
+        echo "" >> /tmp/server_report.txt
+        echo "--------------- NUMBER OF CPU ---------------" >> /tmp/server_report.txt
+
+        echo "CPU Cores         : $(nproc)" >> /tmp/server_report.txt
+
+        echo "" >> /tmp/server_report.txt
+        echo "--------------- LOAD AVERAGE ----------------" >> /tmp/server_report.txt
+
+        uptime | awk -F'load average:' '{print "Load Average      :" $2}' >> /tmp/server_report.txt
+
+        echo "" >> /tmp/server_report.txt
+        echo "--------------- DISK SPACE ------------------" >> /tmp/server_report.txt
+
+        df -h --output=source,size,used,avail,pcent,target | \
+        grep -vE '^Filesystem|tmpfs|udev' >> /tmp/server_report.txt
+
+        echo "" >> /tmp/server_report.txt
+        echo "--------------- CPU UTILISATION -------------" >> /tmp/server_report.txt
+
+        top -bn1 | grep "Cpu(s)" >> /tmp/server_report.txt
+
+        echo "" >> /tmp/server_report.txt
+        echo "============================================" >> /tmp/server_report.txt
+        echo "              END OF REPORT" >> /tmp/server_report.txt
+        echo "============================================" >> /tmp/server_report.txt
+
+    - name: Fetch report to control node
+      fetch:
+        src: /tmp/server_report.txt
+        dest: "./reports/{{ inventory_hostname }}_{{ ansible_date_time.date }}.txt"
+        flat: yes
